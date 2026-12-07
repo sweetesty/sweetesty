@@ -17,45 +17,71 @@ if (!TOKEN) {
   process.exit(1);
 }
 
-const QUERY = `
-query($login: String!) {
-  user(login: $login) {
-    contributionsCollection {
-      totalCommitContributions
-      totalRepositoriesWithContributedCommits
-      contributionCalendar { totalContributions }
-    }
-    pullRequests(states: MERGED) { totalCount }
+// Every tile is ALL-TIME. GitHub's contributionsCollection defaults to a rolling
+// 12 months, and a card that mixes a 12-month commit count with an all-time PR
+// count is quietly comparing two different things. So we ask which years the
+// account has activity in, then sum them.
+
+async function gql(query, variables = {}) {
+  const res = await fetch('https://api.github.com/graphql', {
+    method: 'POST',
+    headers: {
+      Authorization: `bearer ${TOKEN}`,
+      'Content-Type': 'application/json',
+      'User-Agent': `${USER}-profile-stats`,
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!res.ok) {
+    console.error(`GitHub API returned ${res.status}`);
+    process.exit(1);
   }
-}`;
-
-const res = await fetch('https://api.github.com/graphql', {
-  method: 'POST',
-  headers: {
-    Authorization: `bearer ${TOKEN}`,
-    'Content-Type': 'application/json',
-    'User-Agent': `${USER}-profile-stats`,
-  },
-  body: JSON.stringify({ query: QUERY, variables: { login: USER } }),
-});
-
-if (!res.ok) {
-  console.error(`GitHub API returned ${res.status}`);
-  process.exit(1);
+  const body = await res.json();
+  if (body.errors) {
+    console.error('GraphQL errors:', JSON.stringify(body.errors));
+    process.exit(1);
+  }
+  return body.data;
 }
 
-const body = await res.json();
-if (body.errors) {
-  console.error('GraphQL errors:', JSON.stringify(body.errors));
-  process.exit(1);
+const base = await gql(
+  `query($login:String!){
+     user(login:$login){
+       contributionsCollection { contributionYears }
+       pullRequests(states: MERGED) { totalCount }
+       repositoriesContributedTo(contributionTypes:[COMMIT, PULL_REQUEST]) { totalCount }
+     }
+   }`,
+  { login: USER },
+);
+
+const years = base.user.contributionsCollection.contributionYears;
+
+// One query per active year — the API caps a contributionsCollection window at 12 months.
+let contributions = 0;
+let commits = 0;
+for (const y of years) {
+  const d = await gql(
+    `query($login:String!,$from:DateTime!,$to:DateTime!){
+       user(login:$login){
+         contributionsCollection(from:$from, to:$to){
+           totalCommitContributions
+           contributionCalendar { totalContributions }
+         }
+       }
+     }`,
+    { login: USER, from: `${y}-01-01T00:00:00Z`, to: `${y}-12-31T23:59:59Z` },
+  );
+  const c = d.user.contributionsCollection;
+  contributions += c.contributionCalendar.totalContributions;
+  commits += c.totalCommitContributions;
 }
 
-const c = body.data.user.contributionsCollection;
 const stats = {
-  contributions: c.contributionCalendar.totalContributions,
-  mergedPRs: body.data.user.pullRequests.totalCount,
-  commits: c.totalCommitContributions,
-  repos: c.totalRepositoriesWithContributedCommits,
+  contributions,
+  mergedPRs: base.user.pullRequests.totalCount,
+  commits,
+  repos: base.user.repositoriesContributedTo.totalCount,
 };
 
 // Sanity floor: a zero means the query shape changed or the token lost scope.
@@ -69,10 +95,11 @@ for (const [k, v] of Object.entries(stats)) {
 
 const fmt = (n) => n.toLocaleString('en-GB');
 
+// All four are all-time totals — see the comment above the queries.
 const TILES = [
-  { x: 34,  w: 196, value: fmt(stats.contributions), label: 'CONTRIBUTIONS, LAST YEAR',  colour: '#6fcf97', grad: 't1' },
+  { x: 34,  w: 196, value: fmt(stats.contributions), label: 'TOTAL CONTRIBUTIONS',       colour: '#6fcf97', grad: 't1' },
   { x: 248, w: 196, value: fmt(stats.mergedPRs),     label: 'MERGED PULL REQUESTS',      colour: '#5aa9e6', grad: 't2' },
-  { x: 462, w: 196, value: fmt(stats.commits),       label: 'COMMITS, LAST YEAR',        colour: '#E8A33D', grad: 't3' },
+  { x: 462, w: 196, value: fmt(stats.commits),       label: 'COMMITS AUTHORED',          colour: '#E8A33D', grad: 't3' },
   { x: 676, w: 190, value: fmt(stats.repos),         label: 'REPOSITORIES CONTRIBUTED TO', colour: '#a98cf0', grad: 't4' },
 ];
 
