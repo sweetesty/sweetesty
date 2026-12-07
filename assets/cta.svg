@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="130" viewBox="0 0 900 130" role="img" aria-label="Open to full-stack roles in payments, wallets and marketplace infrastructure.">
+  <defs>
+    <linearGradient id="ctabg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#101822"/>
+      <stop offset="60%" stop-color="#14202c"/>
+      <stop offset="100%" stop-color="#1a2f3d"/>
+    </linearGradient>
+    <linearGradient id="ctabar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E8A33D"/>
+      <stop offset="100%" stop-color="#2E7D52"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="900" height="130" rx="14" fill="url(#ctabg)"/>
+  <rect x="0.5" y="0.5" width="899" height="129" rx="13.5" fill="none" stroke="#223243"/>
+  <rect x="34" y="34" width="3" height="62" rx="1.5" fill="url(#ctabar)"/>
+
+  <text x="56" y="56" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#e9eef2">Let's talk about the next build</text>
+  <text x="56" y="82" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="13.5" fill="#9fb0bd">Open to full-stack roles — payments, wallets and marketplace infrastructure.</text>
+  <text x="56" y="103" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif" font-size="12.5" fill="#6b7d8a">estherolukorede12@gmail.com  ·  Abuja, Nigeria</text>
+</svg>
